@@ -13,7 +13,7 @@ COPY ./frontend/app-ui ./
 RUN npm run build
 RUN ls -al
 
-FROM golang:1.25 AS builder
+FROM golang:1.26 AS builder
 
 WORKDIR /app
 
