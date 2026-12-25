@@ -1,17 +1,15 @@
 # frontend
 
-Webフロントエンドのサンプルとして `./app-ui/` に [Vite](https://vite.dev) で作成したテンプレートを置いています。
+- `app-ui/`: ランキングのページ (Vite + TypeScript)
+  - `src/rank.ts`: 順位、点差、譜面名の計算。`npm test` でテストします
+  - `src/main.ts`: 表示と操作
+- `placeholder/`: `app-ui` をビルドしていないときに出すページ
+- `static.go`: ビルドした物を Go のバイナリに埋め込みます
 
-他のframeworkを使用したい場合、フロントエンドのプロジェクトを削除し作成しなおしてください。
-
-`static.go` はGoのバックエンドにフロントエンドの成果物を埋め込むために使用しています。
-フロントエンドプロジェクトの名前に応じて適宜変更してください。
+画面だけを直すときは、サーバーを `localhost:8080` で動かしたまま次を実行します。API へのリクエストはサーバーに渡されます。
 
 ```sh
-cd ./frontend
-
-rm -r ./app-ui
-
-# See https://vite.dev/guide/
-npm create vite@latest
+cd app-ui
+npm install
+npm run dev
 ```

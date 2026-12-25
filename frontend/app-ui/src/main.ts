@@ -15,7 +15,7 @@ type Player = { id: string; name: string; tag: string; records: number; best: nu
 
 let charts: ChartView[] = []
 let players = new Map<string, Player>()
-let stats: { id: string; plays: number } | null = null
+let stats: { id: string; plays: number; name?: string } | null = null
 let state: 'loading' | 'error' | 'ready' = 'loading'
 let loadedAt = 0
 let query = ''
@@ -88,7 +88,7 @@ function h(tag: string, attrs: Record<string, unknown> = {}, ...children: Child[
   return el
 }
 const num = (n: number) => n.toLocaleString('ja-JP')
-const nameOf = (name: string) => h('bdi', { class: 'name' }, name.trim() || '(名前なし)')
+const nameOf = (name: string) => h('bdi', { class: 'name' }, /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) ? name : '(名前なし)')
 const chartName = (c: ChartView) => (c.difficulty ? `${c.song} [${c.difficulty}]` : c.song)
 const chartTitle = (c: ChartView) => [
   h('span', { class: 'song' }, c.song),
@@ -163,6 +163,13 @@ function finder(): HTMLElement {
 }
 
 function openFinder() {
+  const q = params()
+  if (q.has('c')) {
+    // スマホでは探す欄が一覧の側にあるので、そちらへ移る
+    history.pushState(null, '', location.pathname + link(q.get('p'), null))
+    wasPicked = false
+    window.scrollTo(0, 0)
+  }
   changingMe = true
   render()
   document.querySelector<HTMLElement>('#finder')?.focus()
@@ -194,7 +201,7 @@ function summary(id: string, isMe: boolean, records: Record_[], p: string | null
   const firsts = records.filter((r) => r.s.rank === 1).length
   const best = Math.min(...records.map((r) => r.s.rank))
   const figure = (label: string, value: string) => h('div', {}, h('dt', {}, label), h('dd', {}, value))
-  const name = player?.name ?? 'あなた'
+  const name = player?.name ?? (stats?.id === id ? stats.name : undefined) ?? 'あなた'
   const text = `Senirenol Bloom ${name} の記録: ${records.length}譜面${firsts ? `、1位が${firsts}つ` : `、最高${best}位`}`
   return h('section', { class: 'card me' },
     h('div', { class: 'me-head' },
@@ -263,8 +270,9 @@ function targets(records: Record_[], isMe: boolean, p: string | null): HTMLEleme
 // ---- 譜面の一覧 ----
 
 function chartList(subject: string | null, isMe: boolean, p: string | null, current: string | null): HTMLElement {
-  const mine = subject !== null && tab === 'mine'
   const count = subject ? charts.filter((c) => c.ranked.some((e) => e.user_id === subject)).length : 0
+  // 記録がまだ無い人には、空の一覧ではなくすべての譜面を見せる
+  const mine = count > 0 && tab === 'mine'
   const list = h('div', {})
   const update = () => {
     const key = songFilter.trim().normalize('NFKC').toLowerCase()
@@ -293,7 +301,7 @@ function chartList(subject: string | null, isMe: boolean, p: string | null, curr
     h('button', { type: 'button', 'data-focus': `tab-${value}`, 'aria-pressed': String(tab === value), onclick: () => { tab = value; render() } }, label)
   return h('section', { class: 'card list' },
     h('h2', {}, '曲ごとの記録'),
-    subject && h('div', { class: 'tabs' },
+    count > 0 && h('div', { class: 'tabs' },
       tabButton('mine', `${isMe ? '自分' : 'この人'}の記録 ${count}`), tabButton('all', `すべての譜面 ${charts.length}`)),
     h('input', {
       type: 'search', 'aria-label': '曲名で絞り込む', placeholder: '曲名で絞り込む', value: songFilter,
@@ -309,6 +317,7 @@ function ranking(c: ChartView, subject: string | null, isMe: boolean, p: string 
   const myId = me()
   const focus = [subject, myId].filter((x): x is string => x !== null)
   const rows = expanded === c.beatmap_id ? c.ranked : condense(c.ranked, focus)
+  const mine = !isMe && myId ? standingOf(c.ranked, myId) : null
   const who = isMe ? 'あなた' : players.get(subject ?? '')?.name ?? ''
   const showAll = () => { expanded = c.beatmap_id; render() }
   return h('section', { class: 'card ranking', id: 'ranking' },
@@ -320,9 +329,12 @@ function ranking(c: ChartView, subject: string | null, isMe: boolean, p: string 
       h('p', {}, s.above
         ? h('span', {}, `${s.above.rank}位の `, nameOf(s.above.name), ' まで ', h('b', {}, `あと ${num(s.above.gap)}点`))
         : 'この譜面の1位です'),
+      mine && h('p', {}, `あなたは ${mine.rank}位で、`, h('b', {},
+        mine.score === s.score ? '同じ点数です' : `${num(Math.abs(mine.score - s.score))}点${mine.score > s.score ? '上' : '下'}です`)),
       h('button', { type: 'button', onclick: () => share(
         `Senirenol Bloom「${chartName(c)}」${s.rank}位 / ${s.players}人 (${num(s.score)}点) ${players.get(subject!)?.name ?? ''}`,
-        link(publicTag(subject!), c.beatmap_id)) }, 'この記録を共有')),
+        link(publicTag(subject!), c.beatmap_id)) }, 'この記録を共有'),
+      !myId && h('button', { type: 'button', class: 'quiet', onclick: openFinder }, '自分を探す')),
     subject && !s && h('p', { class: 'standing' }, `${isMe ? 'あなた' : 'この人'}の記録はまだありません。${c.ranked.length ? `${num(c.ranked.at(-1)!.score)}点を超えると ${c.ranked.at(-1)!.rank}位に入れます。` : '最初の1人になれます。'}`),
     c.ranked.length
       ? h('table', {},
@@ -450,9 +462,22 @@ async function loadStats() {
   const id = me()
   if (!id) return
   try {
-    const s = await get<{ total_plays: number }>(`/users/${id}/stats`)
-    if (me() !== id) return
-    stats = { id, plays: s.total_plays }
+    // 記録がまだ無い人は、ランキングに名前が載っていない
+    if (!players.has(id)) {
+      const res = await fetch(`${API}/users/${id}`)
+      if (me() !== id) return
+      if (res.status === 404) {
+        save(ME_KEY, null)
+        render()
+        toast('このプレイヤーは登録されていません。名前で探してください')
+        return
+      }
+      if (res.ok) stats = { id, plays: 0, name: (await res.json()).name }
+    } else {
+      const s = await get<{ total_plays: number }>(`/users/${id}/stats`)
+      if (me() !== id) return
+      stats = { id, plays: s.total_plays }
+    }
     // 入力の途中で画面を作り直さない
     if (!(document.activeElement instanceof HTMLInputElement)) render()
   } catch (e) {
@@ -463,7 +488,10 @@ async function loadStats() {
 let listScroll = 0
 let wasPicked = params().has('c')
 window.addEventListener('hashchange', () => {
+  const before = me()
   takeUserFromUrl()
+  // 開いたままのタブにゲームから戻ってきたときも、最新の記録にする
+  if (me() !== before) void refresh(true)
   const picked = params().has('c')
   const narrow = matchMedia('(max-width: 859px)').matches
   if (narrow && picked && !wasPicked) listScroll = window.scrollY
