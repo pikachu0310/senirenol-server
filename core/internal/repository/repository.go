@@ -1,8 +1,13 @@
 package repository
 
 import (
+	"errors"
+
 	"github.com/jmoiron/sqlx"
 )
+
+// ErrNotFound は、指定されたユーザーや譜面が登録されていないことを表す
+var ErrNotFound = errors.New("not found")
 
 type Repository struct {
 	db *sqlx.DB

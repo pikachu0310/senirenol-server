@@ -11,14 +11,12 @@ import (
 	"github.com/ras0q/goalie"
 )
 
-// @title Go Backend Template API
+// @title Senirenol Bloom Score API
 // @version 1.0
-// @description バックエンドテンプレートのAPI仕様書です。
-// @termsOfService http://swagger.io/terms/
+// @description 音楽ゲーム「Senirenol Bloom」のスコアとランキングのAPIです。
 
 // @contact.name API Support
-// @contact.url https://github.com/pikachu0310/go-backend-template
-// @contact.email support@example.com
+// @contact.url https://github.com/pikachu0310/senirenol-server/issues
 
 // @license.name MIT
 // @license.url https://opensource.org/licenses/MIT
@@ -45,6 +43,7 @@ func run() (err error) {
 	// middlewares
 	e.Use(middleware.Recover())
 	e.Use(middleware.Logger())
+	e.Use(middleware.Gzip())
 
 	// connect to and migrate database
 	db, err := database.Setup(config.MySQLConfig())

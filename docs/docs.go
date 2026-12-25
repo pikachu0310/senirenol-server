@@ -9,11 +9,9 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "termsOfService": "http://swagger.io/terms/",
         "contact": {
             "name": "API Support",
-            "url": "https://github.com/pikachu0310/go-backend-template",
-            "email": "support@example.com"
+            "url": "https://github.com/pikachu0310/senirenol-server/issues"
         },
         "license": {
             "name": "MIT",
@@ -245,6 +243,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/handler.ErrorResponse"
                         }
+                    },
+                    "404": {
+                        "description": "ユーザーがいない",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -281,6 +285,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "ユーザーがいない",
                         "schema": {
                             "$ref": "#/definitions/handler.ErrorResponse"
                         }
@@ -506,8 +516,8 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "senirenol.trap.games",
 	BasePath:         "/api/v1",
 	Schemes:          []string{"https"},
-	Title:            "Go Backend Template API",
-	Description:      "バックエンドテンプレートのAPI仕様書です。",
+	Title:            "Senirenol Bloom Score API",
+	Description:      "音楽ゲーム「Senirenol Bloom」のスコアとランキングのAPIです。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

@@ -12,7 +12,7 @@ import (
 type UpsertChartRequest struct {
 	BeatmapID      string  `json:"beatmap_id"`
 	SongName       string  `json:"song_name"`
-	Difficulty     uint8   `json:"difficulty"`
+	Difficulty     *uint8  `json:"difficulty"`
 	ParallelString *string `json:"parallel_string"`
 }
 
@@ -32,16 +32,18 @@ func (h *Handler) UpsertChart(c echo.Context) error {
 	}
 	if err := vd.ValidateStruct(
 		req,
-		vd.Field(&req.BeatmapID, vd.Required),
-		vd.Field(&req.SongName, vd.Required),
-		vd.Field(&req.Difficulty, vd.Required),
+		vd.Field(&req.BeatmapID, vd.Required, vd.RuneLength(1, 128)),
+		vd.Field(&req.SongName, vd.Required, vd.RuneLength(1, 255)),
+		// 0 (Past) も正しい値なので、Requiredではなく未指定だけを弾く
+		vd.Field(&req.Difficulty, vd.NotNil),
+		vd.Field(&req.ParallelString, vd.RuneLength(0, 16)),
 	); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err)
 	}
 	if err := h.repo.UpsertChart(c.Request().Context(), repository.UpsertChartParams{
 		BeatmapID:      req.BeatmapID,
 		SongName:       req.SongName,
-		Difficulty:     int(req.Difficulty),
+		Difficulty:     int(*req.Difficulty),
 		ParallelString: req.ParallelString,
 	}); err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError).SetInternal(err)

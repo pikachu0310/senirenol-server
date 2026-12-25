@@ -113,15 +113,13 @@ definitions:
 host: senirenol.trap.games
 info:
   contact:
-    email: support@example.com
     name: API Support
-    url: https://github.com/pikachu0310/go-backend-template
-  description: バックエンドテンプレートのAPI仕様書です。
+    url: https://github.com/pikachu0310/senirenol-server/issues
+  description: 音楽ゲーム「Senirenol Bloom」のスコアとランキングのAPIです。
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  termsOfService: http://swagger.io/terms/
-  title: Go Backend Template API
+  title: Senirenol Bloom Score API
   version: "1.0"
 paths:
   /charts:
@@ -267,6 +265,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: ユーザーがいない
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
       summary: ユーザー情報取得
       tags:
       - users
@@ -315,6 +317,10 @@ paths:
             $ref: '#/definitions/handler.UpdateUserNameResponse'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: ユーザーがいない
           schema:
             $ref: '#/definitions/handler.ErrorResponse'
       summary: ユーザー名更新

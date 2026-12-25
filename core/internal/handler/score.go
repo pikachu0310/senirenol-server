@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	vd "github.com/go-ozzo/ozzo-validation"
@@ -45,6 +46,15 @@ func (h *Handler) SubmitScore(c echo.Context) error {
 	if err := vd.ValidateStruct(&req,
 		vd.Field(&req.UserID, vd.Required),
 		vd.Field(&req.BeatmapID, vd.Required),
+		vd.Field(&req.Score, vd.Min(0)),
+		vd.Field(&req.MaxCombo, vd.Min(0)),
+		vd.Field(&req.PerfectCriticalFast, vd.Min(0)),
+		vd.Field(&req.PerfectCriticalLate, vd.Min(0)),
+		vd.Field(&req.PerfectFast, vd.Min(0)),
+		vd.Field(&req.PerfectLate, vd.Min(0)),
+		vd.Field(&req.GoodFast, vd.Min(0)),
+		vd.Field(&req.GoodLate, vd.Min(0)),
+		vd.Field(&req.Miss, vd.Min(0)),
 	); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err)
 	}
@@ -63,6 +73,9 @@ func (h *Handler) SubmitScore(c echo.Context) error {
 		Miss:                req.Miss,
 		Input:               repository.InputType(req.Input),
 	})
+	if errors.Is(err, repository.ErrNotFound) {
+		return echo.NewHTTPError(http.StatusBadRequest, "unknown user_id or beatmap_id").SetInternal(err)
+	}
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError).SetInternal(err)
 	}

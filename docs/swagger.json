@@ -4,13 +4,11 @@
     ],
     "swagger": "2.0",
     "info": {
-        "description": "バックエンドテンプレートのAPI仕様書です。",
-        "title": "Go Backend Template API",
-        "termsOfService": "http://swagger.io/terms/",
+        "description": "音楽ゲーム「Senirenol Bloom」のスコアとランキングのAPIです。",
+        "title": "Senirenol Bloom Score API",
         "contact": {
             "name": "API Support",
-            "url": "https://github.com/pikachu0310/go-backend-template",
-            "email": "support@example.com"
+            "url": "https://github.com/pikachu0310/senirenol-server/issues"
         },
         "license": {
             "name": "MIT",
@@ -242,6 +240,12 @@
                         "schema": {
                             "$ref": "#/definitions/handler.ErrorResponse"
                         }
+                    },
+                    "404": {
+                        "description": "ユーザーがいない",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -278,6 +282,12 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "ユーザーがいない",
                         "schema": {
                             "$ref": "#/definitions/handler.ErrorResponse"
                         }

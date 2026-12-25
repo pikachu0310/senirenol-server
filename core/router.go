@@ -14,9 +14,11 @@ func SetupRoutes(h *handler.Handler, e *echo.Echo) {
 	e.StaticFS("/", frontend.UI)
 
 	// Swagger UI
-	docs.SwaggerInfo.Host = "senirenol.trap.games"
+	// Hostを空にすると、開いているサーバー自身に送る
+	// (手元のSwagger UIから本番のデータを書き換えてしまわないように)
+	docs.SwaggerInfo.Host = ""
 	docs.SwaggerInfo.BasePath = "/api/v1"
-	docs.SwaggerInfo.Schemes = []string{"https"}
+	docs.SwaggerInfo.Schemes = nil
 	e.GET("/swagger/*", echoSwagger.WrapHandler)
 
 	v1API := e.Group("/api/v1")

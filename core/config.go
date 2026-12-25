@@ -48,6 +48,9 @@ func (c Config) MySQLConfig() *mysql.Config {
 	mc.Collation = "utf8mb4_general_ci"
 	mc.AllowNativePasswords = true
 	mc.ParseTime = true
+	// UPDATEの結果を「変わった行数」ではなく「一致した行数」で受け取る
+	// (同じ名前での更新を「ユーザーがいない」と区別するため)
+	mc.ClientFoundRows = true
 
 	return mc
 }

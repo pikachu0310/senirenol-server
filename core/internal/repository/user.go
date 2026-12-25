@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"math/rand"
 	"time"
@@ -46,7 +47,7 @@ func (r *Repository) UpdateUserName(ctx context.Context, userID string, name str
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
-		return sql.ErrNoRows
+		return fmt.Errorf("update user: %w", ErrNotFound)
 	}
 	return nil
 }
@@ -54,6 +55,10 @@ func (r *Repository) UpdateUserName(ctx context.Context, userID string, name str
 func (r *Repository) GetUser(ctx context.Context, userID string) (*User, error) {
 	user := &User{}
 	if err := r.db.GetContext(ctx, user, "SELECT id, name, created_at, updated_at FROM users WHERE id = ?", userID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("select user: %w", ErrNotFound)
+		}
+
 		return nil, fmt.Errorf("select user: %w", err)
 	}
 	return user, nil
