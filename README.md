@@ -1,185 +1,120 @@
-# go-backend-template 
-<a href="https://xcfile.dev"><img src="https://xcfile.dev/badge.svg" alt="xc compatible" /></a>
-このテンプレートは、[@ras0q さんのテンプレート](https://github.com/ras0q/go-backend-template)を改変し、何もしなくてもNeoShowcase上でデプロイできるようにしたものです。
-さらに、Swagger/OpenAPIドキュメントの自動生成にも対応しています。
+# senirenol-server
 
-> **Note**: シンプルにNeoShowcase対応だけしたバージョンは[neoshowcaseブランチ](https://github.com/pikachu0310/go-backend-template/tree/neoshowcase)をご利用ください。
+音楽ゲーム「Senirenol Bloom」のスコアサーバーです。
+ゲームから送られたプレイ結果を保存し、譜面ごとのランキングを API と Web ページで見せます。
 
-以下の様に、何もしなくても正常に動きます(MariaDBも自動で環境変数を見て繋がります)。
-![image](https://github.com/pikachu0310/go-backend-template/assets/17543997/dee159b2-598c-40ed-807a-9b5680f465a8)
+| スマホ | PC |
+| --- | --- |
+| <img src="docs/ranking-mobile.png" alt="スマホの幅で見た自分の記録。順位と、次に順位が上がるまでの点差が並ぶ" width="260"> | <img src="docs/ranking-desktop.png" alt="PCの幅で見たランキング。左に自分の記録、右に譜面のランキングが並ぶ" width="560"> |
 
-ハッカソンなど短期間でWebアプリを開発する際のバックエンドのGo実装例です。
-学習コストと開発コストを抑えることを目的としています。
+画面の名前とスコアは見本のデータです。
 
-## How to use
+## ランキングのページ
 
-GitHubの `Use this template` ボタンからレポジトリを作成します。
+サーバーの `/` を開くと使えます。
 
-[`gonew`](https://pkg.go.dev/golang.org/x/tools/cmd/gonew) コマンドからでも作成できます。`gonew` コマンドを使うと、モジュール名を予め変更した状態でプロジェクトを作成することができます。
+- 名前を1回選ぶと、次からは自分の順位が最初に出ます (選んだ人はブラウザに保存します)。
+- 1つ上の順位までの点差が小さい譜面を、上から3つ出します。
+- 前に見たときから順位やスコアが変わった譜面を出します。
+- 記録を共有できます。リンクを開いた人には、その人の順位が見えます。
+
+ゲームからは、次の URL で開くと名前を選ぶ手間がなくなります。
+
+```text
+https://<サーバー>/#user=<user_id>
+```
+
+`#` より後ろはサーバーに送られず、ページは読み取った後に URL から消します。譜面も指定するときは `#user=<user_id>&c=<beatmap_id>` とします。
+
+順位は、同じ点数なら同じ順位です (1位、2位、2位、4位)。
+
+## 動かす
+
+[Docker](https://www.docker.com/) が必要です。
 
 ```sh
-gonew github.com/pikachu0310/go-backend-template {{ project_name }}
+docker compose up --build
 ```
 
-## Requirements
+| URL | 内容 |
+| --- | --- |
+| <http://localhost:8080/> | ランキングのページ |
+| <http://localhost:8080/swagger/index.html> | API の説明と試し打ち |
+| <http://localhost:8081/> | DB の管理画面 (Adminer) |
 
-最低限[Docker](https://www.docker.com/)と[Docker Compose](https://docs.docker.com/compose/)が必要です。
-[Compose Watch](https://docs.docker.com/compose/file-watch/)を使うため、Docker Composeのバージョンは2.22以上にしてください。
+最初はデータが空です。次のコマンドで、見本を1件入れられます。
 
-Linter, Formatterには[golangci-lint](https://golangci-lint.run/)を使っています。
-VSCodeを使用する場合は`.vscode/settings.json`でLinterの設定を行ってください
-
-```json
-{
-  "go.lintTool": "golangci-lint"
-}
+```sh
+API=http://localhost:8080/api/v1
+JSON='Content-Type: application/json'
+ID=$(curl -s -X POST $API/users | sed 's/.*"id":"\([^"]*\)".*/\1/')
+curl -H "$JSON" $API/charts -d '{"beatmap_id":"song1_future","song_name":"Song 1","difficulty":2}'
+curl -H "$JSON" $API/scores -d "{\"user_id\":\"$ID\",\"beatmap_id\":\"song1_future\",\"score\":990000}"
+echo "http://localhost:8080/#user=$ID"
 ```
 
-## Directory structure
+ソースを変えたら自動で作り直すには、`docker compose watch` を使います (Docker Compose 2.22 以上)。
 
-[Organizing a Go module - The Go Programming Language](https://go.dev/doc/modules/layout#server-project) などを参考にしています。
+## API
 
-```bash
-$ tree | manual-explain
-.
-├── main.go # エントリーポイント
-├── core # アプリケーション本体
-│   ├── database # DBの初期化、マイグレーション
-│   │   └── migrations # DBマイグレーションのスキーマ
-│   ├── internal # ロジック (結合テストに公開する必要がないもの)
-│   │   ├── handler # APIハンドラ
-│   │   ├── repository # DBアクセス
-│   │   └── services # 外部サービス, 複雑なビジネスロジック
-│   └── config.go, deps.go, router.go # セットアップ (統合テスト用に公開)
-├── frontend # フロントエンド
-└── integration_tests # 結合テスト
+すべて `/api/v1` の下にあります。項目の詳しい説明は Swagger UI か [docs/swagger.yaml](docs/swagger.yaml) を見てください。
+
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| GET | `/ping` | 動いているかの確認 |
+| POST | `/users` | ユーザーを作り、`user_id` を返す。名前は `Player-XXXXXX` になる |
+| POST | `/users/update` | 名前を変える |
+| GET | `/users/{userID}` | 名前を返す |
+| GET | `/users/{userID}/stats` | プレイ回数、遊んだ譜面の数、最高と平均のスコア |
+| POST | `/charts` | 譜面を登録、更新する |
+| GET | `/charts/ranking` | 譜面ごとの自己ベストのランキング。`beatmap_id` で1譜面に絞り、`limit` で人数を決める (既定は10) |
+| GET | `/songs/playcount` | 曲ごとのプレイ回数 |
+| POST | `/scores` | プレイ結果を登録する。ユーザーと譜面は先に登録しておく |
+
+- `difficulty`: 0=Past、1=Present、2=Future、3=Lycoris、4=Parallel
+- `input`: 0=キーボード、1=ボタン
+
+ランキングの API は曲名と難易度を返しません。ページでは `beatmap_id` を `曲_難易度` の形 (例: `song1_future`) として読み、曲名の一覧と照らして表示します。この形でない譜面は `beatmap_id` をそのまま出します。
+
+> [!WARNING]
+> API に認証はありません。`user_id` を知っていれば、その人の名前の変更とスコアの登録ができます。`user_id` はランキングの API の結果にも含まれます。
+
+## 設定
+
+環境変数で変えられます。
+
+| 変数 | 既定値 | 内容 |
+| --- | --- | --- |
+| `APP_ADDR` | `:8080` | 待ち受けるアドレス |
+| `DB_HOST` / `DB_PORT` | `localhost` / `3306` | MySQL または MariaDB の場所 |
+| `DB_USER` / `DB_PASS` | `root` / `pass` | DB のユーザーとパスワード |
+| `DB_NAME` | `app` | DB の名前 |
+
+NeoShowcase で MariaDB を有効にした場合は、`NS_MARIADB_*` が優先されます。テーブルは起動時に自動で作られます。
+
+## 構成
+
+```text
+main.go              起動
+core/router.go       URL と処理の対応
+core/internal/
+  handler/           リクエストの確認とレスポンス
+  repository/        DB の読み書き
+core/database/       DB の接続とテーブル定義 (goose)
+frontend/app-ui/     ランキングのページ (Vite + TypeScript)
+docs/                自動で作る API の説明と、画面の画像
+integration_tests/   API のテスト
 ```
 
-特に重要なものは以下の通りです。
-
-### `main.go`
-
-アプリケーションのエントリーポイントを配置します。
-
-**Tips**: 複数のエントリーポイントを実装する場合は、`cmd` ディレクトリを作成し、各エントリーポイントを `cmd/{app name}/main.go` に書くと見通しが良くなります。
-
-### `core/internal/`
-
-アプリケーション本体のロジックを配置します。
-主に2つのパッケージに分かれています。
-
-- `handler/`: ルーティング
-  - 飛んできたリクエストを裁いてレスポンスを生成する
-  - DBアクセスは`repository/`で実装したメソッドを呼び出す
-  - **Tips**: リクエストのバリデーションがしたい場合は↓のどちらかを使うと良い
-    - [go-playground/validator](https://github.com/go-playground/validator): タグベースのバリデーション
-    - [go-ozzo/ozzo-validation](https://github.com/go-ozzo/ozzo-validation): コードベースのバリデーション
-- `repository/`: ストレージ操作
-  - DBや外部ストレージなどのストレージにアクセスする
-    - 引数のバリデーションは`handler/`に任せる
-
-**Tips**: `internal`パッケージは他モジュールから参照されません（参考: [Go 1.4 Release Notes](https://go.dev/doc/go1.4#internalpackages)）。
-依存性注入や外部ライブラリの初期化のみを`core/`や`pkg/`で公開し、アプリケーションのロジックは`internal/`に閉じることで、後述の`integration_tests/go.mod`などの外部モジュールからの参照を最小限にすることができ、開発の効率を上げることができます。
-
-### `core/database`
-
-DBスキーマの定義、DBの初期化、マイグレーションを行っています。
-
-マイグレーションツールは[pressly/goose](https://github.com/pressly/goose)を使っています。
-
-### `integration_tests/`
-
-結合テストを配置します。
-APIエンドポイントに対してリクエストを送り、レスポンスを検証します。
-短期開発段階では時間があれば書く程度で良いですが、長期開発に向けては書いておくと良いでしょう。
-
-```go
-package integration_tests
-
-import (
-  "testing"
-  "gotest.tools/v3/assert"
-)
-
-func TestUser(t *testing.T) {
-  t.Run("get users", func(t *testing.T) {
-    t.Run("success", func(t *testing.T) {
-      t.Parallel()
-      rec := doRequest(t, "GET", "/api/v1/users", "")
-
-      expectedStatus := `200 OK`
-      expectedBody := `[{"id":"[UUID]","name":"test","email":"test@example.com"}]`
-      assert.Equal(t, rec.Result().Status, expectedStatus)
-      assert.Equal(t, escapeSnapshot(t, rec.Body.String()), expectedBody)
-    })
-  })
-}
-```
-
-**Tips**: DBコンテナの立ち上げには[ory/dockertest](https://github.com/ory/dockertest)を使っています。
-
-**Tips**: アサーションには[gotest.tools](https://github.com/gotestyourself/gotest.tools)を使っています。
-`go test -update`を実行することで、`expectedXXX`のスナップショットを更新することができます（参考: [gotest.toolsを使う - 詩と創作・思索のひろば](https://motemen.hatenablog.com/entry/2022/03/gotest-tools)）。
-
-外部サービス（traQ, Twitterなど）へのアクセスが発生する場合はTest Doublesでアクセスを置き換えると良いでしょう。
-
-## API Documentation (Swagger/OpenAPI)
-
-このテンプレートでは[swaggo/swag](https://github.com/swaggo/swag)を使用してSwagger/OpenAPIドキュメントを自動生成しています。
-
-> **Note**: `docs/` ディレクトリは自動生成されますが、すぐに開発を始められるようにリポジトリにコミットしています。APIのアノテーションを変更した後は `swag init` を実行してドキュメントを更新し、変更をコミットしてください。
-
-### アノテーションの書き方
-
-各ハンドラー関数にコメント形式でSwaggerアノテーションを追加します：
-
-```go
-// GetUser godoc
-// @Summary ユーザー情報取得
-// @Description 指定したIDのユーザー情報を取得します
-// @Tags users
-// @Accept json
-// @Produce json
-// @Param userID path string true "User ID" format(uuid)
-// @Success 200 {object} GetUserResponse "ユーザー情報"
-// @Failure 400 {object} echo.HTTPError "Bad Request"
-// @Router /users/{userID} [get]
-func (h *Handler) GetUser(c echo.Context) error {
-    // ...
-}
-```
-
-詳しい書き方は[Swagドキュメント](https://github.com/swaggo/swag#declarative-comments-format)を参照してください。
-
-### ドキュメントの生成と更新
-
-`swag init` コマンドでドキュメントを生成します。生成されたファイルは `docs/` ディレクトリに配置され、アプリケーションに組み込まれます。
-
-```bash
-swag init
-```
-
-APIのアノテーションを変更した後は、このコマンドを実行してドキュメントを更新し、変更をコミットしてください。
-開発時は `/swagger/index.html` にアクセスすることでSwagger UIからAPIをテストできます。
+ページはビルドした物を Go のバイナリに埋め込んで配ります。Docker を使わずに動かすときは、先に Build-UI を実行してください。
 
 ## Tasks
 
-開発に用いるコマンド一覧
-
-> [!TIP]
-> `xc` を使うことでこれらのコマンドを簡単に実行できます。
-> 詳細は以下のページをご覧ください。
->
-> - [xc](https://xcfile.dev)
-> - [MarkdownベースのGo製タスクランナー「xc」のススメ](https://zenn.dev/trap/articles/af32614c07214d)
->
-> ```bash
-> go install github.com/joerdav/xc/cmd/xc@latest
-> ```
+[xc](https://xcfile.dev) を入れると、`xc <名前>` で実行できます。
 
 ### Build-UI
 
-フロントエンドをビルドします。
+ランキングのページをビルドします。
 
 directory: ./frontend/app-ui
 
@@ -190,12 +125,11 @@ npm run build
 
 ### Build
 
-アプリをビルドします。
+サーバーをビルドします。
 
 requires: Build-UI
 
 ```sh
-
 CMD=server
 go mod download
 go build -o ./bin/${CMD} ./main.go
@@ -203,40 +137,31 @@ go build -o ./bin/${CMD} ./main.go
 
 ### Generate-Swagger
 
-Swagger/OpenAPIドキュメントを生成・更新します。
-APIのアノテーションを変更した際に実行してください。
+API の説明を作り直します。`handler` のコメントを変えたときに実行します。
 
 ```sh
-swag init
+go run github.com/swaggo/swag/cmd/swag@v1.16.4 init
 ```
 
 ### Dev
 
-ホットリロードの開発環境を構築します。
+ソースの変更を見て作り直す開発環境を起動します。
 
 ```sh
 docker compose watch
 ```
 
-API、DB、DB管理画面が起動します。
-各コンテナが起動したら、以下のURLにアクセスすることができます。
-Compose Watchにより、ソースコードの変更を検知して自動で再起動します。
+### Test-UI
 
-- <http://localhost:8080/> (API)
-- <http://localhost:8080/swagger/index.html> (Swagger UI)
-- <http://localhost:8081/> (DBの管理画面)
+順位や点差の計算をテストします。Node.js 22 以上が必要です。
 
-### Test
-
-全てのテストを実行します。
+directory: ./frontend/app-ui
 
 ```sh
-go test -v -cover -race -shuffle=on ./...
+npm test
 ```
 
 ### Test-Unit
-
-単体テストを実行します。
 
 ```sh
 go test -v -cover -race -shuffle=on ./core/...
@@ -244,62 +169,19 @@ go test -v -cover -race -shuffle=on ./core/...
 
 ### Test-Integration
 
-結合テストを実行します。
+API をテストします。DB を Docker で起動します。
 
 ```sh
 [ ! -e ./go.work ] && go work init . ./integration_tests
 go test -v -cover -race -shuffle=on ./integration_tests/...
 ```
 
-### Test-Integration:Update
-
-結合テストのスナップショットを更新します。
-
-```sh
-[ ! -e ./go.work ] && go work init . ./integration_tests
-go test -v -cover -race -shuffle=on ./integration_tests/... -update
-```
-
 ### Lint
-
-Linter (golangci-lint) を実行します。
 
 ```sh
 golangci-lint run --timeout=5m --fix ./...
 ```
 
-## Improvements
+## ライセンス
 
-長期開発に向けた改善点をいくつか挙げておきます。
-
-- ドメインを書く (`internal/domain/`など)
-  - 現在は簡単のためにAPIスキーマとDBスキーマのみを書きこれらを直接やり取りしている
-  - 本来はアプリの仕様や概念をドメインとして書き、スキーマの変換にはドメインを経由させるべき
-- クライアントAPIスキーマを更に活用する
-  - 現在はSwagger/OpenAPIでドキュメントを生成している
-  - さらに [oapi-codegen](https://github.com/oapi-codegen/oapi-codegen) などでOpenAPIからGoコードを生成することで型安全性を高めることも可能
-- 単体テスト・結合テストのカバレッジを上げる
-  - カバレッジの可視化には[Codecov](https://codecov.io)(traPだと主流)や[Coveralls](https://coveralls.io)が便利
-- ログの出力を整備する
-  - ロギングライブラリは好みに合ったものを使うと良い
-
-## Deploy
-
-GitHub Actions でビルドした Docker image を Heroku や NeoShowcase のような PaaS にデプロイするためのJobを用意しています。
-
-詳しくは [./.github/workflows/image.yaml](./.github/workflows/image.yaml) を参照してください。
-
-## Troubleshooting
-
-### Docker imageのビルドが失敗する
-
-不要なファイルがDocker imageに混入するのを防ぐために `.dockerignore` をallowlist方式にしています。
-ビルドに必要なファイルやディレクトリを追加した場合、 `.dockerignore` も編集してください。
-
-### それでも解決しなければ？
-
-Discussionに[Q&A](https://github.com/ras0q/go-backend-template/discussions/categories/q-a) を用意しています。
-
-ここに @ras0q へのメンションを付けて質問を投げてくれれば答えます。
-
-その他SNSなどの手段での質問ももちろん可能ですが、全体に公開されているDiscussionを推奨しています。
+[MIT](LICENSE)。[ras0q/go-backend-template](https://github.com/ras0q/go-backend-template) を元にしています。
