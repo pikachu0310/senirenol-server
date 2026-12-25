@@ -41,7 +41,8 @@ RUN \
   --mount=type=cache,target=${GOCACHE} \
   --mount=type=cache,target=${GOMODCACHE} \
   --mount=type=bind,target=.,readwrite \
-  cp -r /tmp/dist /app/frontend/app-ui/dist \
+  mkdir -p /app/frontend/app-ui/dist \
+  && cp -r /tmp/dist/. /app/frontend/app-ui/dist/ \
   && /go/bin/swag init \
   && go build -o /usr/bin/server ./main.go
 

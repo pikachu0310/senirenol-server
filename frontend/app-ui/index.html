@@ -1,13 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vite + TS</title>
+    <title>Senirenol Bloom ランキング</title>
+    <meta name="description" content="Senirenol Bloom の譜面ごとのスコアランキング。自分の順位と、1つ上の人との点差が分かります。" />
+    <meta property="og:title" content="Senirenol Bloom ランキング" />
+    <meta property="og:description" content="譜面ごとの順位と、1つ上の人との点差が分かります。" />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%239c2c6b' d='M1 9h4v6H1zM6 2h4v13H6zM11 6h4v9h-4z'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><p class="notice">読み込み中…</p></div>
+    <div id="toast" role="status"></div>
+    <noscript>ランキングの表示には JavaScript が必要です。</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

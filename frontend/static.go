@@ -7,22 +7,32 @@ import (
 )
 
 // NOTE: go:embed でフロントエンドをGoのバイナリに埋め込んで配信している
-// 同様にembed.FSを増やすことで複数のフロントエンドプロジェクトを同時に埋め込むことが可能
 
-//go:embed placeholder/**
-var uiDist embed.FS
+//go:embed placeholder
+var placeholder embed.FS
 
-var UI fs.FS
+// ビルド前は .gitkeep だけが入っている
+//
+//go:embed all:app-ui/dist
+var appUI embed.FS
 
-func init() {
-	// Prefer built UI (if embedded); fallback to placeholder
-	if sub, err := fs.Sub(uiDist, "app-ui/dist"); err == nil {
-		UI = sub
-		return
+// UI は配信する画面。app-ui がビルド済みならそれを、まだなら placeholder を使う
+var UI = selectUI()
+
+func selectUI() fs.FS {
+	// fs.Sub は中身が無くてもエラーにならないので、index.html の有無で判断する
+	if _, err := fs.Stat(appUI, "app-ui/dist/index.html"); err == nil {
+		return mustSub(appUI, "app-ui/dist")
 	}
-	ph, err := fs.Sub(uiDist, "placeholder")
+
+	return mustSub(placeholder, "placeholder")
+}
+
+func mustSub(f fs.FS, dir string) fs.FS {
+	sub, err := fs.Sub(f, dir)
 	if err != nil {
-		log.Printf("frontend: placeholder fs missing: %v", err)
+		log.Fatalf("frontend: %s: %v", dir, err)
 	}
-	UI = ph
+
+	return sub
 }

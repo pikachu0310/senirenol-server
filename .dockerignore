@@ -2,8 +2,8 @@
 !core/
 !docs/
 !frontend/
-frontend/dist/
-frontend/node_modules
+frontend/app-ui/dist/
+frontend/app-ui/node_modules/
 !integration_tests/
 !go.mod
 !go.sum
